@@ -2,6 +2,7 @@ import io
 import logging
 from fastapi import APIRouter, File, HTTPException, UploadFile
 import pypdf
+import pdfplumber
 
 logger = logging.getLogger("sentinel.doc_parser")
 router = APIRouter()
@@ -13,6 +14,7 @@ MAX_DOC_CHARS = 8000
 async def parse_document(file: UploadFile = File(...)):
     """
     Parses uploaded .txt, .md, or .pdf files and returns extracted text.
+    Uses dual PDF extraction engines (pdfplumber + pypdf) for maximum reliability.
     Text is capped at 8,000 characters to protect context window limits.
     """
     filename = file.filename or "uploaded_document"
@@ -30,13 +32,31 @@ async def parse_document(file: UploadFile = File(...)):
         if extension in ["txt", "md"]:
             extracted_text = content_bytes.decode("utf-8", errors="replace")
         elif extension == "pdf":
-            pdf_reader = pypdf.PdfReader(io.BytesIO(content_bytes))
-            pages_text = []
-            for page in pdf_reader.pages:
-                text = page.extract_text()
-                if text:
-                    pages_text.append(text)
-            extracted_text = "\n".join(pages_text)
+            extracted_text = ""
+            # Primary Engine: pdfplumber (superior handling of fonts/layout streams)
+            try:
+                with pdfplumber.open(io.BytesIO(content_bytes)) as pdf:
+                    pages_text = []
+                    for page in pdf.pages:
+                        t = page.extract_text()
+                        if t:
+                            pages_text.append(t)
+                    extracted_text = "\n".join(pages_text)
+            except Exception as pe:
+                logger.warning(f"[doc_parser] pdfplumber engine error ({pe}), attempting pypdf fallback")
+
+            # Fallback Engine: pypdf if pdfplumber produced empty output
+            if not extracted_text.strip():
+                try:
+                    pdf_reader = pypdf.PdfReader(io.BytesIO(content_bytes))
+                    pages_text = []
+                    for page in pdf_reader.pages:
+                        text = page.extract_text()
+                        if text:
+                            pages_text.append(text)
+                    extracted_text = "\n".join(pages_text)
+                except Exception as pe2:
+                    logger.warning(f"[doc_parser] pypdf fallback error ({pe2})")
         else:
             extracted_text = ""
 
