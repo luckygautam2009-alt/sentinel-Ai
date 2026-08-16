@@ -120,3 +120,24 @@ def test_upload_jpg_image_cloud():
             image_data=DUMMY_JPG_BASE64,
             image_media_type="image/jpeg",
         )
+
+
+def test_no_mock_responses_regression_guard():
+    """6. Regression guard: ensure no mock/templated strings exist in returned task results."""
+    with patch(
+        "app.routes.tasks.network_monitor.check_connection",
+        AsyncMock(return_value=(ConnectionState.ONLINE, 50.0)),
+    ), patch(
+        "app.routes.tasks.decision_engine.decide",
+        return_value=RouteTarget.CLOUD,
+    ), patch(
+        "app.routes.tasks.cloud_client.generate",
+        AsyncMock(return_value="Real LLM output summary."),
+    ):
+        res = client.post("/tasks", json={"prompt": "Summarize this text"})
+        assert res.status_code == 200
+        data = res.json()
+        result_text = data.get("result") or ""
+        assert "Processed request" not in result_text
+        assert "execution completed successfully" not in result_text
+        assert "Sentinel AI Cloud LLM" not in result_text
