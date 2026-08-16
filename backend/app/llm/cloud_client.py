@@ -1,8 +1,12 @@
+import io
+import logging
 import os
 from typing import Optional
 import anthropic
 
 from app.core.config import settings
+
+logger = logging.getLogger("sentinel.cloud_client")
 
 
 class CloudClientError(Exception):
@@ -71,18 +75,43 @@ class CloudClient:
             client = self._get_client()
 
             if image_data and image_media_type:
+                # Strip data URL prefix if present (e.g. "data:image/png;base64,...")
+                if "," in image_data:
+                    image_data = image_data.split(",", 1)[1]
+                image_data = image_data.strip()
+
+                # Normalize media_type to Anthropic supported MIME types
+                mt_lower = image_media_type.lower().strip()
+                if "jpeg" in mt_lower or "jpg" in mt_lower:
+                    normalized_media_type = "image/jpeg"
+                elif "png" in mt_lower:
+                    normalized_media_type = "image/png"
+                elif "webp" in mt_lower:
+                    normalized_media_type = "image/webp"
+                elif "gif" in mt_lower:
+                    normalized_media_type = "image/gif"
+                else:
+                    normalized_media_type = image_media_type
+
+                b64_preview = f"len={len(image_data)}, prefix='{image_data[:20]}...'"
+                logger.info(
+                    f"[cloud_client] Sending multimodal payload to Anthropic: model='{settings.CLOUD_MODEL}', "
+                    f"media_type='{normalized_media_type}', b64=[{b64_preview}], prompt='{prompt[:50]}'"
+                )
+
                 content = [
                     {
                         "type": "image",
                         "source": {
                             "type": "base64",
-                            "media_type": image_media_type,
+                            "media_type": normalized_media_type,
                             "data": image_data,
                         },
                     },
                     {"type": "text", "text": prompt},
                 ]
             else:
+                logger.info(f"[cloud_client] Sending text payload to Anthropic: model='{settings.CLOUD_MODEL}', prompt='{prompt[:50]}'")
                 content = prompt
 
             message = client.messages.create(
@@ -98,7 +127,9 @@ class CloudClient:
         except anthropic.RateLimitError:
             raise CloudClientError("Anthropic API rate limit hit.")
         except anthropic.APIStatusError as e:
-            raise CloudClientError(f"Anthropic API returned an error: {e.status_code}")
+            err_detail = getattr(e, "message", str(e))
+            logger.error(f"[cloud_client] Anthropic API {e.status_code} error: {err_detail}")
+            raise CloudClientError(f"Anthropic API error ({e.status_code}): {err_detail}")
         except anthropic.APITimeoutError:
             raise CloudClientError("Anthropic API took too long to respond (timeout).")
 
