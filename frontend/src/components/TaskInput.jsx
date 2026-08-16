@@ -223,6 +223,12 @@ function TaskInput({ onSubmit, onDemoOverride }) {
         </button>
       </form>
 
+      <div className="flex items-center justify-between px-1 mt-0.5">
+        <p className="text-[11px] text-slate-500">
+          💡 Works best with text-based PDFs, .txt, or .md files (scanned/image PDFs not supported).
+        </p>
+      </div>
+
       {validationError && (
         <p className="text-xs text-red-400 mt-0.5 pl-1 flex items-center gap-1">
           <span>⚠️</span> {validationError}
