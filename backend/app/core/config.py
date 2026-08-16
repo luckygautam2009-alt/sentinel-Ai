@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------
     # CLOUD LLM — ANTHROPIC
     # -------------------------------------------------------------------
-    CLOUD_MODEL: str = "claude-sonnet-4-6"
+    CLOUD_MODEL: str = "claude-3-5-sonnet-latest"
     ANTHROPIC_API_KEY: str = ""  # loaded from .env — never hardcode a real key here
 
     # -------------------------------------------------------------------

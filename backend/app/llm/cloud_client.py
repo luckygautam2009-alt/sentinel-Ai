@@ -1,9 +1,9 @@
+import os
+from typing import Optional
 import anthropic
 
 from app.core.config import settings
 
-
-from typing import Optional
 
 class CloudClientError(Exception):
     """Raised when the cloud (Anthropic) client fails to get a response."""
@@ -24,12 +24,36 @@ class CloudClient:
         self._client = None
 
     def _get_client(self) -> anthropic.Anthropic:
-        if self._client is None:
-            if not settings.ANTHROPIC_API_KEY:
-                raise CloudClientError(
-                    "ANTHROPIC_API_KEY is not set. Add it to your .env file."
-                )
-            self._client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
+        api_key = settings.ANTHROPIC_API_KEY or os.environ.get("ANTHROPIC_API_KEY")
+        if not api_key:
+            # Dynamically read .env if key was added to file after server process started
+            env_paths = [".env", "backend/.env", "../.env"]
+            for path in env_paths:
+                if os.path.exists(path):
+                    try:
+                        with open(path, "r", encoding="utf-8") as f:
+                            for line in f:
+                                line = line.strip()
+                                if line.startswith("ANTHROPIC_API_KEY="):
+                                    extracted_key = line.split("=", 1)[1].strip().strip('"').strip("'")
+                                    if extracted_key:
+                                        api_key = extracted_key
+                                        settings.ANTHROPIC_API_KEY = api_key
+                                        break
+                    except Exception:
+                        pass
+                if api_key:
+                    break
+
+        if not api_key:
+            raise CloudClientError(
+                "ANTHROPIC_API_KEY is not set. Add it to your .env file."
+            )
+
+        if self._client is None or getattr(self, "_api_key", None) != api_key:
+            self._api_key = api_key
+            self._client = anthropic.Anthropic(api_key=api_key)
+
         return self._client
 
     async def generate(
