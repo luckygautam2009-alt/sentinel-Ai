@@ -71,13 +71,14 @@ async def parse_document(file: UploadFile = File(...)):
 
         if not extracted_text:
             if extension == "pdf":
-                extracted_text = (
-                    f"[Document: {filename} (Scanned/Visual PDF)]\n"
-                    f"Uploaded PDF file attached ({round(len(content_bytes) / 1024, 1)} KB)."
+                detail_msg = (
+                    "Document parse error: No readable text could be extracted. This PDF appears to be "
+                    "scanned/image-based with no selectable text layer. Try a text-based PDF or a .txt/.md file."
                 )
-                logger.info(f"[doc_parser] Scanned PDF fallback generated for '{filename}'")
             else:
-                extracted_text = f"[Document: {filename}]\nUploaded text file attached."
+                detail_msg = "Document parse error: No readable text could be extracted from the document."
+
+            raise HTTPException(status_code=400, detail=detail_msg)
 
         truncated = False
         if len(extracted_text) > MAX_DOC_CHARS:
