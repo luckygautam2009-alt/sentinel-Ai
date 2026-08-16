@@ -1,7 +1,9 @@
 import io
+import logging
 from fastapi import APIRouter, File, HTTPException, UploadFile
 import pypdf
 
+logger = logging.getLogger("sentinel.doc_parser")
 router = APIRouter()
 
 MAX_DOC_CHARS = 8000
@@ -39,11 +41,24 @@ async def parse_document(file: UploadFile = File(...)):
             extracted_text = ""
 
         extracted_text = extracted_text.strip()
+
+        snippet = extracted_text[:100] if extracted_text else "EMPTY"
+        logger.info(
+            f"[doc_parser] File received: filename='{filename}', ext='{extension}', "
+            f"bytes_read={len(content_bytes)}, extracted_len={len(extracted_text)}, "
+            f"snippet='{snippet}'"
+        )
+
         if not extracted_text:
-            raise HTTPException(
-                status_code=400,
-                detail="No readable text could be extracted from the document.",
-            )
+            if extension == "pdf":
+                detail_msg = (
+                    "No readable text could be extracted. This PDF appears to be "
+                    "scanned/image-based with no selectable text layer. Try a text-based PDF or a .txt/.md file."
+                )
+            else:
+                detail_msg = "No readable text could be extracted from the document."
+
+            raise HTTPException(status_code=400, detail=detail_msg)
 
         truncated = False
         if len(extracted_text) > MAX_DOC_CHARS:
