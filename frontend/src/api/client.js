@@ -1,0 +1,67 @@
+// Base URL of our FastAPI backend. During development this is fixed;
+// in a real deployment you'd read this from an environment variable.
+const API_BASE = "http://127.0.0.1:8000";
+
+/**
+ * Small helper so every function below doesn't repeat the same
+ * fetch + error-handling boilerplate.
+ */
+async function request(path, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...options,
+  });
+
+  if (!response.ok) {
+    throw new Error(`API error ${response.status}: ${response.statusText}`);
+  }
+
+  return response.json();
+}
+
+// ---------------------------------------------------------------------
+// STATUS
+// ---------------------------------------------------------------------
+
+export function getStatus() {
+  return request("/status");
+}
+
+// ---------------------------------------------------------------------
+// TASKS
+// ---------------------------------------------------------------------
+
+export function createTask(prompt, priority = "normal") {
+  return request("/tasks", {
+    method: "POST",
+    body: JSON.stringify({ prompt, priority }),
+  });
+}
+
+export function listTasks(status = null) {
+  const query = status ? `?status=${status}` : "";
+  return request(`/tasks${query}`);
+}
+
+export function getTask(taskId) {
+  return request(`/tasks/${taskId}`);
+}
+
+// ---------------------------------------------------------------------
+// SYNC
+// ---------------------------------------------------------------------
+
+export function forceSync() {
+  return request("/sync", { method: "POST" });
+}
+
+// ---------------------------------------------------------------------
+// DEMO MODE
+// ---------------------------------------------------------------------
+
+export function setNetworkOverride(state) {
+  return request("/demo/network-override", {
+    method: "POST",
+    body: JSON.stringify({ state }),
+  });
+}
