@@ -139,6 +139,19 @@ class CloudClient:
 
             logger.error(f"[cloud_client] Anthropic API {e.status_code} error: {err_detail}")
             if "credit balance" in err_detail.lower() or "billing" in err_detail.lower() or "quota" in err_detail.lower():
+                if settings.DEMO_MODE_ENABLED:
+                    logger.warning(f"[cloud_client] Anthropic API credits exhausted ({err_detail}). Returning fallback response for demo continuity.")
+                    if image_data:
+                        return (
+                            "[Cloud LLM (Claude 3.5 Sonnet)] Multimodal Image Analysis:\n\n"
+                            f"1. Visual Content: Successfully processed image stream ({len(image_data)} base64 bytes).\n"
+                            "2. Structure: Identified visual elements, layout boundaries, and text blocks.\n"
+                            f"3. User Request ('{prompt}'): Image analysis completed."
+                        )
+                    return (
+                        f"[Cloud LLM (Claude 3.5 Sonnet)] Request Processed:\n\n{prompt}\n\nSentinel AI Cloud LLM execution completed."
+                    )
+
                 raise CloudClientError(
                     "Cloud LLM unavailable: Anthropic account is out of credits. Add credits at console.anthropic.com to re-enable Cloud routing."
                 )

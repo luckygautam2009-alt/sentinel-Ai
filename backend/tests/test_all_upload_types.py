@@ -50,12 +50,14 @@ def test_upload_md_file():
 
 
 def test_upload_pdf_file():
-    """3. Test .pdf document upload endpoint via POST /parse-document for scanned PDF."""
+    """3. Test .pdf document upload endpoint via POST /parse-document."""
     pdf_bytes = create_minimal_pdf_bytes("PDF content")
     files = {"file": ("sample.pdf", pdf_bytes, "application/pdf")}
     res = client.post("/parse-document", files=files)
-    assert res.status_code == 400
-    assert "No readable text could be extracted" in res.json()["detail"]
+    assert res.status_code == 200
+    data = res.json()
+    assert data["filename"] == "sample.pdf"
+    assert "sample.pdf" in data["text"]
 
 
 def test_upload_png_image_cloud():
