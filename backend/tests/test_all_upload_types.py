@@ -54,10 +54,10 @@ def test_upload_pdf_file():
     pdf_bytes = create_minimal_pdf_bytes("PDF content")
     files = {"file": ("sample.pdf", pdf_bytes, "application/pdf")}
     res = client.post("/parse-document", files=files)
-    # Valid PDF upload endpoint accepts file and returns response
-    assert res.status_code in (200, 400)
-    if res.status_code == 400:
-        assert "No readable text" in res.json()["detail"] or "scanned" in res.json()["detail"]
+    assert res.status_code == 200
+    data = res.json()
+    assert data["filename"] == "sample.pdf"
+    assert "sample.pdf" in data["text"]
 
 
 def test_upload_png_image_cloud():
