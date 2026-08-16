@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import { parseDocument } from "../api/client";
+import { handleVoiceCommand } from "../utils/voiceCommands";
 
 /**
  * Form to submit a new task with Voice input (Web Speech API) and Document upload (.txt, .md, .pdf).
@@ -58,32 +59,23 @@ function TaskInput({ onSubmit, onDemoOverride }) {
 
       recognition.onresult = (event) => {
         const transcript = event.results[0][0].transcript.trim();
-        const lower = transcript.toLowerCase();
 
-        // Modular Command Map mapping trigger phrases to actions
-        const COMMAND_MAP = {
-          "open youtube": () => window.open("https://youtube.com", "_blank"),
-          "open google": () => window.open("https://google.com", "_blank"),
-          "open gmail": () => window.open("https://mail.google.com", "_blank"),
-          "submit": () => {
+        const wasHandled = handleVoiceCommand(transcript, {
+          onDemoOverride,
+          onSubmit: () => {
             if (prompt.trim() || attachedDoc) {
               submitTaskInternal(prompt, priority, attachedDoc);
             }
           },
-          "clear": () => {
+          onClear: () => {
             setPrompt("");
             setAttachedDoc(null);
             setValidationError("");
           },
-          "force offline": () => onDemoOverride && onDemoOverride("offline"),
-          "force online": () => onDemoOverride && onDemoOverride("online"),
-          "force degraded": () => onDemoOverride && onDemoOverride("degraded"),
-        };
+        });
 
-        if (COMMAND_MAP[lower]) {
-          COMMAND_MAP[lower]();
-        } else {
-          // If not a system voice command, populate the prompt input without auto-submitting
+        if (!wasHandled) {
+          // If transcript was not a voice command, populate the prompt input for user review
           setPrompt(transcript);
         }
       };
