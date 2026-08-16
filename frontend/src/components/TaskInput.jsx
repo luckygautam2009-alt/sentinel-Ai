@@ -62,7 +62,8 @@ function TaskInput({ onSubmit, onDemoOverride }) {
       const parsed = await parseDocument(file);
       setAttachedDoc({ ...parsed, isImage: false });
     } catch (err) {
-      setValidationError(`Document parse error: ${err.message}`);
+      const msg = err.message || "Failed to parse document.";
+      setValidationError(msg.startsWith("Document parse error:") ? msg : `Document parse error: ${msg}`);
     } finally {
       setIsParsingDoc(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

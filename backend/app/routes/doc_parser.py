@@ -72,11 +72,11 @@ async def parse_document(file: UploadFile = File(...)):
         if not extracted_text:
             if extension == "pdf":
                 detail_msg = (
-                    "Document parse error: No readable text could be extracted. This PDF appears to be "
+                    "No readable text could be extracted. This PDF appears to be "
                     "scanned/image-based with no selectable text layer. Try a text-based PDF or a .txt/.md file."
                 )
             else:
-                detail_msg = "Document parse error: No readable text could be extracted from the document."
+                detail_msg = "No readable text could be extracted from the document."
 
             raise HTTPException(status_code=400, detail=detail_msg)
 
