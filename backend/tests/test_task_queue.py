@@ -115,3 +115,22 @@ def test_persistence_across_reconnect(queue):
 
     assert fetched is not None
     assert fetched.prompt == "survive restart"
+
+
+def test_completed_status_clears_previous_error(queue):
+    """When a task previously failed with an error and later completes, the error field is cleared."""
+    task = Task(prompt="retry test", priority=Priority.HIGH)
+    queue.enqueue(task)
+
+    # 1. Mark failed with an error
+    queue.update_status(task.id, TaskStatus.FAILED, error="Ollama offline")
+    failed_task = queue.get_task(task.id)
+    assert failed_task.status == TaskStatus.FAILED
+    assert failed_task.error == "Ollama offline"
+
+    # 2. Mark completed on successful retry
+    queue.update_status(task.id, TaskStatus.COMPLETED, result="Success after retry")
+    completed_task = queue.get_task(task.id)
+    assert completed_task.status == TaskStatus.COMPLETED
+    assert completed_task.result == "Success after retry"
+    assert completed_task.error is None

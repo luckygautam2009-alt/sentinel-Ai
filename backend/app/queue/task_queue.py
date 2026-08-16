@@ -135,6 +135,10 @@ class TaskQueue:
         if error is not None:
             fields.append("error = ?")
             values.append(error)
+        elif status == TaskStatus.COMPLETED:
+            # Explicitly clear stale errors when task succeeds
+            fields.append("error = ?")
+            values.append(None)
         if route is not None:
             fields.append("route = ?")
             values.append(route.value)

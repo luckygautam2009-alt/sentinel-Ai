@@ -97,7 +97,7 @@ const TaskRow = memo(function TaskRow({ task }) {
         </div>
       )}
 
-      {task.error && (
+      {task.error && task.status !== "completed" && (
         <div className="mt-1 text-xs text-red-300 bg-red-950/30 border border-red-900/40 rounded-lg p-2.5 font-mono">
           <span className="font-bold">Error:</span> {task.error}
         </div>
