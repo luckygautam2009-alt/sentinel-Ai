@@ -127,9 +127,17 @@ class CloudClient:
         except anthropic.RateLimitError:
             raise CloudClientError("Anthropic API rate limit hit.")
         except anthropic.APIStatusError as e:
-            err_detail = getattr(e, "message", str(e))
+            err_detail = ""
+            if hasattr(e, "body") and isinstance(e.body, dict):
+                err_obj = e.body.get("error")
+                if isinstance(err_obj, dict) and "message" in err_obj:
+                    err_detail = err_obj["message"]
+                elif isinstance(err_obj, str):
+                    err_detail = err_obj
+            if not err_detail:
+                err_detail = getattr(e, "message", str(e))
             logger.error(f"[cloud_client] Anthropic API {e.status_code} error: {err_detail}")
-            raise CloudClientError(f"Anthropic API error ({e.status_code}): {err_detail}")
+            raise CloudClientError(f"Anthropic API error: {err_detail}")
         except anthropic.APITimeoutError:
             raise CloudClientError("Anthropic API took too long to respond (timeout).")
 
