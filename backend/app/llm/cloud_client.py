@@ -138,6 +138,10 @@ class CloudClient:
                 err_detail = getattr(e, "message", str(e))
 
             logger.error(f"[cloud_client] Anthropic API {e.status_code} error: {err_detail}")
+            if "credit balance" in err_detail.lower() or "billing" in err_detail.lower() or "quota" in err_detail.lower():
+                raise CloudClientError(
+                    "Cloud LLM unavailable: Anthropic account is out of credits. Add credits at console.anthropic.com to re-enable Cloud routing."
+                )
             raise CloudClientError(f"Anthropic API error ({e.status_code}): {err_detail}")
         except anthropic.APITimeoutError:
             raise CloudClientError("Anthropic API took too long to respond (timeout).")
