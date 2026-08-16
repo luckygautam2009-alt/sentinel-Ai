@@ -23,7 +23,7 @@ export function useNetworkStatus() {
       if (
         !prev ||
         prev.connection_state !== newStatus.connection_state ||
-        Math.abs(prev.latency_ms - newStatus.latency_ms) > 20 ||
+        Math.abs(prev.latency_ms - newStatus.latency_ms) > 100 ||
         prev.queue_depth !== newStatus.queue_depth
       ) {
         prevStatusRef.current = newStatus;

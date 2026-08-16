@@ -230,9 +230,20 @@ function TaskInput({ onSubmit, onDemoOverride }) {
       </div>
 
       {validationError && (
-        <p className="text-xs text-red-400 mt-0.5 pl-1 flex items-center gap-1">
-          <span>⚠️</span> {validationError}
-        </p>
+        <div className="text-xs text-red-400 mt-1 pl-2.5 pr-2 py-1.5 flex items-center justify-between bg-red-950/40 border border-red-900/50 rounded-lg">
+          <div className="flex items-center gap-1.5 leading-snug">
+            <span>⚠️</span>
+            <span>{validationError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setValidationError("")}
+            className="text-slate-400 hover:text-white font-bold ml-3 px-1"
+            title="Dismiss"
+          >
+            ✕
+          </button>
+        </div>
       )}
     </div>
   );
