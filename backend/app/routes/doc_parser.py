@@ -62,11 +62,11 @@ async def parse_document(file: UploadFile = File(...)):
 
         extracted_text = extracted_text.strip()
 
-        snippet = extracted_text[:100] if extracted_text else "EMPTY"
+        preview_200 = extracted_text[:200] if extracted_text else "EMPTY"
         logger.info(
-            f"[doc_parser] File received: filename='{filename}', ext='{extension}', "
-            f"bytes_read={len(content_bytes)}, extracted_len={len(extracted_text)}, "
-            f"snippet='{snippet}'"
+            f"[doc_parser] Text extraction complete: filename='{filename}', ext='{extension}', "
+            f"bytes_read={len(content_bytes)}, extracted_char_count={len(extracted_text)}, "
+            f"first_200_chars='{preview_200}'"
         )
 
         if not extracted_text:
