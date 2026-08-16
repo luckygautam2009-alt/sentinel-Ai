@@ -56,6 +56,27 @@ export function forceSync() {
 }
 
 // ---------------------------------------------------------------------
+// DOCUMENT PARSING
+// ---------------------------------------------------------------------
+
+export async function parseDocument(file) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${API_BASE}/tasks/parse-doc`, {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || `Upload error ${response.status}`);
+  }
+
+  return response.json();
+}
+
+// ---------------------------------------------------------------------
 // DEMO MODE
 // ---------------------------------------------------------------------
 

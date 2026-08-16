@@ -19,7 +19,22 @@ function Dashboard() {
   async function refreshTasks() {
     try {
       const data = await listTasks();
-      setTasks([...data.tasks].reverse());
+      const newTasks = [...data.tasks].reverse();
+      setTasks((prev) => {
+        if (
+          prev.length === newTasks.length &&
+          prev.every(
+            (t, idx) =>
+              t.id === newTasks[idx].id &&
+              t.status === newTasks[idx].status &&
+              t.result === newTasks[idx].result &&
+              t.error === newTasks[idx].error
+          )
+        ) {
+          return prev;
+        }
+        return newTasks;
+      });
     } catch (err) {
       console.error("Failed to fetch tasks:", err);
     }
@@ -161,7 +176,7 @@ function Dashboard() {
           </button>
         </div>
 
-        <TaskInput onSubmit={handleSubmit} />
+        <TaskInput onSubmit={handleSubmit} onDemoOverride={handleDemoOverride} />
         <TaskQueueView tasks={tasks} />
       </main>
     </div>

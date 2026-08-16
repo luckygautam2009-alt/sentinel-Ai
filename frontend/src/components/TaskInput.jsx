@@ -1,27 +1,120 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
+import { parseDocument } from "../api/client";
 
 /**
- * Form to submit a new task. Calls onSubmit(prompt, priority) when
- * the user clicks Submit — the parent component owns what happens next.
+ * Form to submit a new task with Voice input (Web Speech API) and Document upload (.txt, .md, .pdf).
  */
-function TaskInput({ onSubmit }) {
+function TaskInput({ onSubmit, onDemoOverride }) {
   const [prompt, setPrompt] = useState("");
   const [priority, setPriority] = useState("normal");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isParsingDoc, setIsParsingDoc] = useState(false);
+  const [attachedDoc, setAttachedDoc] = useState(null);
+  const [isListening, setIsListening] = useState(false);
   const [validationError, setValidationError] = useState("");
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    if (!prompt.trim()) {
-      setValidationError("Please enter a prompt before submitting.");
+  const fileInputRef = useRef(null);
+
+  async function handleFileSelect(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsParsingDoc(true);
+    setValidationError("");
+    try {
+      const parsed = await parseDocument(file);
+      setAttachedDoc(parsed);
+    } catch (err) {
+      setValidationError(`Document parse error: ${err.message}`);
+    } finally {
+      setIsParsingDoc(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  function handleVoiceInput() {
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setValidationError("Web Speech API is not supported in this browser.");
+      return;
+    }
+
+    if (isListening) return;
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.lang = "en-US";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => setIsListening(true);
+      recognition.onend = () => setIsListening(false);
+      recognition.onerror = (e) => {
+        setIsListening(false);
+        setValidationError(`Voice recognition error: ${e.error}`);
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript.trim();
+        const lower = transcript.toLowerCase();
+
+        // Modular Command Map mapping trigger phrases to actions
+        const COMMAND_MAP = {
+          "open youtube": () => window.open("https://youtube.com", "_blank"),
+          "open google": () => window.open("https://google.com", "_blank"),
+          "open gmail": () => window.open("https://mail.google.com", "_blank"),
+          "submit": () => {
+            if (prompt.trim() || attachedDoc) {
+              submitTaskInternal(prompt, priority, attachedDoc);
+            }
+          },
+          "clear": () => {
+            setPrompt("");
+            setAttachedDoc(null);
+            setValidationError("");
+          },
+          "force offline": () => onDemoOverride && onDemoOverride("offline"),
+          "force online": () => onDemoOverride && onDemoOverride("online"),
+          "force degraded": () => onDemoOverride && onDemoOverride("degraded"),
+        };
+
+        if (COMMAND_MAP[lower]) {
+          COMMAND_MAP[lower]();
+        } else {
+          // If not a system voice command, populate the prompt input without auto-submitting
+          setPrompt(transcript);
+        }
+      };
+
+      recognition.start();
+    } catch (err) {
+      setIsListening(false);
+      setValidationError(`Voice error: ${err.message}`);
+    }
+  }
+
+  async function submitTaskInternal(currentPrompt, currentPriority, doc) {
+    if (!currentPrompt.trim() && !doc) {
+      setValidationError("Please enter a prompt or attach a document before submitting.");
       return;
     }
 
     setValidationError("");
     setIsSubmitting(true);
+
     try {
-      await onSubmit(prompt, priority);
+      let finalPrompt = currentPrompt.trim();
+      if (doc) {
+        finalPrompt = `[Attached Document: ${doc.filename}]\n${doc.text}\n\n[User Prompt]: ${
+          finalPrompt || "Please summarize or analyze the attached document."
+        }`;
+      }
+
+      await onSubmit(finalPrompt, currentPriority);
       setPrompt("");
+      setAttachedDoc(null);
     } catch (err) {
       setValidationError(err.message || "Failed to submit task.");
     } finally {
@@ -29,10 +122,31 @@ function TaskInput({ onSubmit }) {
     }
   }
 
+  async function handleSubmit(e) {
+    e.preventDefault();
+    await submitTaskInternal(prompt, priority, attachedDoc);
+  }
+
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2">
+      {/* Attached Document Chip */}
+      {attachedDoc && (
+        <div className="flex items-center gap-2 bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-1.5 text-xs text-slate-300 w-fit">
+          <span>📄</span>
+          <span className="font-medium text-emerald-400">{attachedDoc.filename}</span>
+          <span className="text-slate-500">({attachedDoc.char_count} chars{attachedDoc.truncated ? ", truncated" : ""})</span>
+          <button
+            type="button"
+            onClick={() => setAttachedDoc(null)}
+            className="ml-2 text-slate-400 hover:text-white"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="flex gap-2">
-        <div className="relative flex-1">
+        <div className="relative flex-1 flex items-center">
           <input
             type="text"
             value={prompt}
@@ -40,13 +154,51 @@ function TaskInput({ onSubmit }) {
               setPrompt(e.target.value);
               if (validationError) setValidationError("");
             }}
-            placeholder="Ask Sentinel AI something..."
-            className={`w-full px-4 py-2.5 rounded-lg bg-slate-900 text-white placeholder-slate-500 border ${
+            placeholder="Ask Sentinel AI something or use voice/upload..."
+            className={`w-full pl-4 pr-20 py-2.5 rounded-lg bg-slate-900 text-white placeholder-slate-500 border ${
               validationError
                 ? "border-red-500 focus:ring-1 focus:ring-red-500"
                 : "border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
             } focus:outline-none transition text-sm`}
           />
+
+          <div className="absolute right-2 flex items-center gap-1">
+            {/* File Upload Button */}
+            <input
+              type="file"
+              ref={fileInputRef}
+              accept=".txt,.md,.pdf"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isParsingDoc}
+              title="Attach Document (.txt, .md, .pdf)"
+              className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition disabled:opacity-50"
+            >
+              {isParsingDoc ? (
+                <span className="animate-spin text-xs">⏳</span>
+              ) : (
+                <span>📎</span>
+              )}
+            </button>
+
+            {/* Voice Input Mic Button */}
+            <button
+              type="button"
+              onClick={handleVoiceInput}
+              title="Voice Commands (Web Speech API)"
+              className={`p-1.5 rounded transition ${
+                isListening
+                  ? "bg-red-500/20 text-red-400 animate-pulse border border-red-500/50"
+                  : "text-slate-400 hover:text-white hover:bg-slate-800"
+              }`}
+            >
+              🎤
+            </button>
+          </div>
         </div>
 
         <select
@@ -62,7 +214,7 @@ function TaskInput({ onSubmit }) {
 
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isParsingDoc}
           className="px-6 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium text-sm transition shadow-lg shadow-emerald-950/40 flex items-center gap-2"
         >
           {isSubmitting ? (
@@ -78,8 +230,9 @@ function TaskInput({ onSubmit }) {
           )}
         </button>
       </form>
+
       {validationError && (
-        <p className="text-xs text-red-400 mt-1 pl-1 flex items-center gap-1">
+        <p className="text-xs text-red-400 mt-0.5 pl-1 flex items-center gap-1">
           <span>⚠️</span> {validationError}
         </p>
       )}

@@ -1,8 +1,10 @@
+import { memo } from "react";
+
 /**
  * Renders a live list of tasks with their status, route, and result.
- * Purely presentational — receives the `tasks` array as a prop.
+ * Purely presentational — memoized to prevent re-renders when task list hasn't changed.
  */
-function TaskQueueView({ tasks }) {
+const TaskQueueView = memo(function TaskQueueView({ tasks }) {
   if (tasks.length === 0) {
     return (
       <div className="text-center py-12 px-4 rounded-xl border border-slate-800/80 bg-slate-900/30">
@@ -25,9 +27,9 @@ function TaskQueueView({ tasks }) {
       ))}
     </div>
   );
-}
+});
 
-function TaskRow({ task }) {
+const TaskRow = memo(function TaskRow({ task }) {
   const statusStyles = {
     pending: "bg-slate-800 text-slate-300 border-slate-700",
     processing: "bg-blue-950/80 text-blue-300 border-blue-800/50 animate-pulse",
@@ -54,10 +56,13 @@ function TaskRow({ task }) {
       <div className="flex items-start justify-between gap-4">
         <p className="text-slate-100 font-medium text-sm leading-snug">{task.prompt}</p>
         <span
-          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${
+          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border whitespace-nowrap flex items-center gap-1.5 ${
             statusStyles[task.status] ?? "bg-slate-800 text-slate-300 border-slate-700"
           }`}
         >
+          {task.status === "processing" && (
+            <span className="inline-block w-2 h-2 rounded-full bg-blue-400 animate-ping" />
+          )}
           {task.status}
         </span>
       </div>
@@ -76,6 +81,16 @@ function TaskRow({ task }) {
         </span>
       </div>
 
+      {task.status === "processing" && (
+        <div className="mt-1 text-xs text-blue-300 bg-blue-950/40 border border-blue-900/40 rounded-lg p-3 font-mono flex items-center gap-2">
+          <svg className="animate-spin h-3.5 w-3.5 text-blue-400" viewBox="0 0 24 24" fill="none">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+          </svg>
+          <span>Executing generation request...</span>
+        </div>
+      )}
+
       {task.result && (
         <div className="mt-1 text-xs text-slate-200 bg-slate-950/90 border border-slate-800/80 rounded-lg p-3 font-mono leading-relaxed whitespace-pre-wrap">
           {task.result}
@@ -89,6 +104,6 @@ function TaskRow({ task }) {
       )}
     </div>
   );
-}
+});
 
 export default TaskQueueView;

@@ -17,6 +17,19 @@ If connectivity or local model resources fail, tasks persist in a lightweight SQ
 
 ---
 
+## ✨ 5 Key Advanced Features
+
+1. **🎙️ Voice Commands (Web Speech API)**: Click the 🎤 mic button to issue voice commands using an extensible `COMMAND_MAP`:
+   - Open sites: `"open youtube"`, `"open google"`, `"open gmail"`.
+   - Control demo: `"force offline"`, `"force online"`, `"force degraded"`.
+   - Actions: `"submit"`, `"clear"`. Unrecognized speech is populated into the task prompt box for user review.
+2. **📄 Document Upload & Extraction**: Attach `.txt`, `.md`, or `.pdf` files. Extracted text is capped at 8,000 characters and prepended to prompt payloads.
+3. **⚡ React Performance & Lag Optimization**: Memoized `TaskQueueView` and `TaskRow` components (`React.memo`) and shallow-compared task list state updates to prevent continuous re-render loops during 2s status polling.
+4. **📡 Real Network Adapter Listeners**: Listens to browser `navigator.onLine` and `window` `online`/`offline` events for instant UI badge updates when Wi-Fi/ethernet disconnects.
+5. **🔒 Ollama RAM Safety & Request Queueing**: Requests to Ollama include `"keep_alive": "2m"` (auto-unload after 2m inactivity) and are queued sequentially via `asyncio.Lock()` to prevent parallel model loading spikes in RAM.
+
+---
+
 ## 🚦 Decision Engine Routing Matrix
 
 | Connection State | Latency | Battery | Task Priority | Primary Route | Fallback Route | Failure Action |
