@@ -63,7 +63,7 @@ export async function parseDocument(file) {
   const formData = new FormData();
   formData.append("file", file);
 
-  const response = await fetch(`${API_BASE}/tasks/parse-doc`, {
+  const response = await fetch(`${API_BASE}/parse-document`, {
     method: "POST",
     body: formData,
   });

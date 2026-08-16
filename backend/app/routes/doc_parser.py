@@ -7,7 +7,7 @@ router = APIRouter()
 MAX_DOC_CHARS = 8000
 
 
-@router.post("/tasks/parse-doc")
+@router.post("/parse-document")
 async def parse_document(file: UploadFile = File(...)):
     """
     Parses uploaded .txt, .md, or .pdf files and returns extracted text.
