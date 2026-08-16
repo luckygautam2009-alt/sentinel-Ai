@@ -46,9 +46,12 @@ class TaskCreate(BaseModel):
     """
     This is what the CLIENT sends us when submitting a new task.
     Only 'prompt' is required — priority is optional and defaults to 'normal'.
+    Optional image_data (base64 string) and image_media_type for multimodal requests.
     """
     prompt: str = Field(..., min_length=1, description="The user's request/prompt")
     priority: Priority = Priority.NORMAL
+    image_data: Optional[str] = Field(None, description="Base64 encoded image string")
+    image_media_type: Optional[str] = Field(None, description="Image MIME type (e.g. image/png, image/jpeg)")
 
 
 class Task(BaseModel):
@@ -66,6 +69,8 @@ class Task(BaseModel):
     result: Optional[str] = None
     retry_count: int = 0
     error: Optional[str] = None
+    image_data: Optional[str] = None
+    image_media_type: Optional[str] = None
 
 
 class TaskList(BaseModel):

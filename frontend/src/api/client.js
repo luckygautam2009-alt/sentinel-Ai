@@ -31,10 +31,15 @@ export function getStatus() {
 // TASKS
 // ---------------------------------------------------------------------
 
-export function createTask(prompt, priority = "normal") {
+export function createTask(prompt, priority = "normal", imageData = null, imageMediaType = null) {
+  const payload = { prompt, priority };
+  if (imageData && imageMediaType) {
+    payload.image_data = imageData;
+    payload.image_media_type = imageMediaType;
+  }
   return request("/tasks", {
     method: "POST",
-    body: JSON.stringify({ prompt, priority }),
+    body: JSON.stringify(payload),
   });
 }
 

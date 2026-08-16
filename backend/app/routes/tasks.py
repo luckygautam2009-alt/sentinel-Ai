@@ -37,7 +37,12 @@ async def create_task(task_in: TaskCreate):
     the corresponding LLM client, and fall back to the other route
     (or queue offline) if that call fails.
     """
-    task = Task(prompt=task_in.prompt, priority=task_in.priority)
+    task = Task(
+        prompt=task_in.prompt,
+        priority=task_in.priority,
+        image_data=task_in.image_data,
+        image_media_type=task_in.image_media_type,
+    )
     task_queue.enqueue(task)
 
     # 1. Check current network state
@@ -54,9 +59,42 @@ async def create_task(task_in: TaskCreate):
     reason = decision_engine.explain(signals)
     logger.info(f"[routing] {task.id}: {reason}")
 
-    # 3. If offline entirely, try local Edge (Ollama) immediately.
-    # Only fall back to QUEUED_OFFLINE if Ollama is not running or fails.
-    # Cloud fallback is skipped entirely when offline.
+    is_image_task = bool(task_in.image_data and task_in.image_media_type)
+
+    # 3. Handle image tasks (Multimodal): Requires Cloud LLM; Edge is text-only.
+    if is_image_task:
+        if connection_state == ConnectionState.OFFLINE or route == RouteTarget.EDGE:
+            error_msg = (
+                "Image analysis requires an internet connection (Cloud LLM). "
+                "Currently routing to Edge, which is text-only."
+            )
+            logger.warning(f"[routing] {task.id}: Image task rejected on Edge route: {error_msg}")
+            task_queue.update_status(
+                task.id, TaskStatus.FAILED, error=error_msg, route=RouteTarget.EDGE
+            )
+            return task_queue.get_task(task.id)
+
+        # Route is CLOUD for image task
+        try:
+            result_text = await cloud_client.generate(
+                task.prompt,
+                image_data=task_in.image_data,
+                image_media_type=task_in.image_media_type,
+            )
+            task_queue.update_status(
+                task.id, TaskStatus.COMPLETED, result=result_text, route=RouteTarget.CLOUD
+            )
+            logger.info(f"[routing] {task.id}: Image task successfully processed by Cloud LLM.")
+        except CloudClientError as e:
+            error_msg = f"Cloud LLM image analysis failed ({e}). Edge fallback is unavailable for images."
+            logger.error(f"[routing] {task.id}: {error_msg}")
+            task_queue.update_status(
+                task.id, TaskStatus.FAILED, error=error_msg, route=RouteTarget.CLOUD
+            )
+
+        return task_queue.get_task(task.id)
+
+    # 4. Standard Text Tasks (Offline / Edge / Cloud routing with fallbacks)
     if connection_state == ConnectionState.OFFLINE:
         route = RouteTarget.EDGE
         try:
@@ -74,7 +112,7 @@ async def create_task(task_in: TaskCreate):
             )
         return task_queue.get_task(task.id)
 
-    # 4. Try the chosen route, then fall back to the other one on failure.
+    # 5. Try the chosen route, then fall back to the other one on failure.
     result_text = None
     error_text = None
 
@@ -84,7 +122,6 @@ async def create_task(task_in: TaskCreate):
         except CloudClientError as e:
             error_text = str(e)
             logger.warning(f"[routing] {task.id}: Cloud attempt failed ({e}), attempting Edge fallback")
-            # Fallback: try edge instead of failing outright.
             try:
                 result_text = await local_client.generate(task.prompt)
                 route = RouteTarget.EDGE
@@ -96,14 +133,13 @@ async def create_task(task_in: TaskCreate):
         except LocalClientError as e:
             error_text = str(e)
             logger.warning(f"[routing] {task.id}: Edge attempt failed ({e}), attempting Cloud fallback")
-            # Fallback: try cloud instead of failing outright.
             try:
                 result_text = await cloud_client.generate(task.prompt)
                 route = RouteTarget.CLOUD
             except CloudClientError as e2:
                 error_text = f"edge failed ({e}); cloud fallback also failed ({e2})"
 
-    # 5. Persist the outcome.
+    # 6. Persist the outcome.
     if result_text is not None:
         task_queue.update_status(
             task.id, TaskStatus.COMPLETED, result=result_text, route=route

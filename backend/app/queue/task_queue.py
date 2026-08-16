@@ -35,7 +35,7 @@ class TaskQueue:
         return conn
 
     def _init_db(self):
-        """Creates the tasks table if it doesn't already exist."""
+        """Creates the tasks table if it doesn't already exist and handles migrations."""
         conn = self._get_connection()
         conn.execute(
             """
@@ -49,10 +49,21 @@ class TaskQueue:
                 completed_at TEXT,
                 result TEXT,
                 retry_count INTEGER NOT NULL DEFAULT 0,
-                error TEXT
+                error TEXT,
+                image_data TEXT,
+                image_media_type TEXT
             )
             """
         )
+        # Migrate existing table if missing columns
+        cursor = conn.cursor()
+        cursor.execute("PRAGMA table_info(tasks)")
+        columns = [column[1] for column in cursor.fetchall()]
+        if "image_data" not in columns:
+            cursor.execute("ALTER TABLE tasks ADD COLUMN image_data TEXT")
+        if "image_media_type" not in columns:
+            cursor.execute("ALTER TABLE tasks ADD COLUMN image_media_type TEXT")
+
         conn.commit()
         conn.close()
 
@@ -62,8 +73,8 @@ class TaskQueue:
         conn.execute(
             """
             INSERT INTO tasks (id, prompt, priority, status, route, created_at,
-                                completed_at, result, retry_count, error)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                completed_at, result, retry_count, error, image_data, image_media_type)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 task.id,
@@ -76,6 +87,8 @@ class TaskQueue:
                 task.result,
                 task.retry_count,
                 task.error,
+                task.image_data,
+                task.image_media_type,
             ),
         )
         conn.commit()
@@ -191,6 +204,7 @@ class TaskQueue:
 
     def _row_to_task(self, row: sqlite3.Row) -> Task:
         """Converts a raw SQLite row back into a Task (Pydantic model)."""
+        keys = row.keys()
         return Task(
             id=row["id"],
             prompt=row["prompt"],
@@ -202,6 +216,8 @@ class TaskQueue:
             result=row["result"],
             retry_count=row["retry_count"],
             error=row["error"],
+            image_data=row["image_data"] if "image_data" in keys else None,
+            image_media_type=row["image_media_type"] if "image_media_type" in keys else None,
         )
 
 

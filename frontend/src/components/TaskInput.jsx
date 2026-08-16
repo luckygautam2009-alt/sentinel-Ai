@@ -20,11 +20,47 @@ function TaskInput({ onSubmit, onDemoOverride }) {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const ext = file.name.split(".").pop().toLowerCase();
+    const isImage = ["jpg", "jpeg", "png", "webp"].includes(ext);
+
+    if (isImage) {
+      setIsParsingDoc(true);
+      setValidationError("");
+      try {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const resultStr = reader.result;
+          const base64Data = resultStr.split(",")[1];
+          const mediaType = file.type || `image/${ext === "jpg" ? "jpeg" : ext}`;
+          setAttachedDoc({
+            isImage: true,
+            filename: file.name,
+            base64Data,
+            mediaType,
+            sizeKb: Math.round(file.size / 1024),
+          });
+          setIsParsingDoc(false);
+        };
+        reader.onerror = () => {
+          setValidationError("Failed to read image file.");
+          setIsParsingDoc(false);
+        };
+        reader.readAsDataURL(file);
+      } catch (err) {
+        setValidationError(`Image read error: ${err.message}`);
+        setIsParsingDoc(false);
+      } finally {
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      }
+      return;
+    }
+
+    // Text document handling (.txt, .md, .pdf)
     setIsParsingDoc(true);
     setValidationError("");
     try {
       const parsed = await parseDocument(file);
-      setAttachedDoc(parsed);
+      setAttachedDoc({ ...parsed, isImage: false });
     } catch (err) {
       setValidationError(`Document parse error: ${err.message}`);
     } finally {
@@ -89,7 +125,7 @@ function TaskInput({ onSubmit, onDemoOverride }) {
 
   async function submitTaskInternal(currentPrompt, currentPriority, doc) {
     if (!currentPrompt.trim() && !doc) {
-      setValidationError("Please enter a prompt or attach a document before submitting.");
+      setValidationError("Please enter a prompt or attach a document/image before submitting.");
       return;
     }
 
@@ -98,13 +134,22 @@ function TaskInput({ onSubmit, onDemoOverride }) {
 
     try {
       let finalPrompt = currentPrompt.trim();
-      if (doc) {
+      let imageData = null;
+      let imageMediaType = null;
+
+      if (doc?.isImage) {
+        imageData = doc.base64Data;
+        imageMediaType = doc.mediaType;
+        if (!finalPrompt) {
+          finalPrompt = "Please analyze and describe this attached image.";
+        }
+      } else if (doc) {
         finalPrompt = `[Attached Document: ${doc.filename}]\n${doc.text}\n\n[User Prompt]: ${
           finalPrompt || "Please summarize or analyze the attached document."
         }`;
       }
 
-      await onSubmit(finalPrompt, currentPriority);
+      await onSubmit(finalPrompt, currentPriority, imageData, imageMediaType);
       setPrompt("");
       setAttachedDoc(null);
     } catch (err) {
@@ -121,12 +166,16 @@ function TaskInput({ onSubmit, onDemoOverride }) {
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Attached Document Chip */}
+      {/* Attached Document or Image Chip */}
       {attachedDoc && (
         <div className="flex items-center gap-2 bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-1.5 text-xs text-slate-300 w-fit">
-          <span>📄</span>
+          <span>{attachedDoc.isImage ? "🖼️" : "📄"}</span>
           <span className="font-medium text-emerald-400">{attachedDoc.filename}</span>
-          <span className="text-slate-500">({attachedDoc.char_count} chars{attachedDoc.truncated ? ", truncated" : ""})</span>
+          <span className="text-slate-500">
+            {attachedDoc.isImage
+              ? `(${attachedDoc.sizeKb} KB — requires Cloud LLM)`
+              : `(${attachedDoc.char_count} chars${attachedDoc.truncated ? ", truncated" : ""})`}
+          </span>
           <button
             type="button"
             onClick={() => setAttachedDoc(null)}
@@ -146,7 +195,7 @@ function TaskInput({ onSubmit, onDemoOverride }) {
               setPrompt(e.target.value);
               if (validationError) setValidationError("");
             }}
-            placeholder="Ask Sentinel AI something or use voice/upload..."
+            placeholder="Ask Sentinel AI something or attach document/image..."
             className={`w-full pl-4 pr-20 py-2.5 rounded-lg bg-slate-900 text-white placeholder-slate-500 border ${
               validationError
                 ? "border-red-500 focus:ring-1 focus:ring-red-500"
@@ -159,7 +208,7 @@ function TaskInput({ onSubmit, onDemoOverride }) {
             <input
               type="file"
               ref={fileInputRef}
-              accept=".txt,.md,.pdf"
+              accept=".txt,.md,.pdf,.jpg,.jpeg,.png,.webp"
               onChange={handleFileSelect}
               className="hidden"
             />
@@ -167,7 +216,7 @@ function TaskInput({ onSubmit, onDemoOverride }) {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isParsingDoc}
-              title="Attach Document (.txt, .md, .pdf)"
+              title="Attach Document (.txt, .md, .pdf) or Image (.jpg, .png) — images require Cloud LLM"
               className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition disabled:opacity-50"
             >
               {isParsingDoc ? (
@@ -225,7 +274,7 @@ function TaskInput({ onSubmit, onDemoOverride }) {
 
       <div className="flex items-center justify-between px-1 mt-0.5">
         <p className="text-[11px] text-slate-500">
-          💡 Works best with text-based PDFs, .txt, or .md files (scanned/image PDFs not supported).
+          💡 Supports text files (.txt, .md, text PDFs) & images (.jpg, .png, .webp — requires Cloud LLM).
         </p>
       </div>
 

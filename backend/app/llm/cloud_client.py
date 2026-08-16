@@ -3,6 +3,8 @@ import anthropic
 from app.core.config import settings
 
 
+from typing import Optional
+
 class CloudClientError(Exception):
     """Raised when the cloud (Anthropic) client fails to get a response."""
     pass
@@ -30,18 +32,39 @@ class CloudClient:
             self._client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
         return self._client
 
-    async def generate(self, prompt: str, timeout: float = 30.0) -> str:
+    async def generate(
+        self,
+        prompt: str,
+        image_data: Optional[str] = None,
+        image_media_type: Optional[str] = None,
+        timeout: float = 30.0,
+    ) -> str:
         """
-        Sends a prompt to the Cloud LLM and returns the text response.
-        Raises CloudClientError on any failure so the caller (routing
-        layer) can decide what to do next (e.g. fall back to edge).
+        Sends a prompt (and optional base64 image) to the Cloud LLM and returns text.
+        Raises CloudClientError on any failure.
         """
         try:
             client = self._get_client()
+
+            if image_data and image_media_type:
+                content = [
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": image_media_type,
+                            "data": image_data,
+                        },
+                    },
+                    {"type": "text", "text": prompt},
+                ]
+            else:
+                content = prompt
+
             message = client.messages.create(
                 model=settings.CLOUD_MODEL,
                 max_tokens=1024,
-                messages=[{"role": "user", "content": prompt}],
+                messages=[{"role": "user", "content": content}],
                 timeout=timeout,
             )
             return message.content[0].text

@@ -46,13 +46,15 @@ function Dashboard() {
     return () => clearInterval(intervalId);
   }, []);
 
-  async function handleSubmit(prompt, priority) {
+  async function handleSubmit(prompt, priority, imageData = null, imageMediaType = null) {
     try {
-      const created = await createTask(prompt, priority);
+      const created = await createTask(prompt, priority, imageData, imageMediaType);
       if (created.status === "completed") {
         showToast(`Task completed via ${created.route.toUpperCase()}`, "success");
       } else if (created.status === "queued_offline") {
         showToast("Task queued offline — will auto-sync when online.", "warning");
+      } else if (created.status === "failed" && created.error) {
+        showToast(created.error, "error");
       }
     } catch (err) {
       showToast(`Error submitting task: ${err.message}`, "error");
