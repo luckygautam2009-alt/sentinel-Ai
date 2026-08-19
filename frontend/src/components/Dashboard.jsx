@@ -274,7 +274,14 @@ function Dashboard() {
             </button>
           </div>
         )}
-,0.25)",
+
+        {/* Backend not reachable (hard offline) */}
+        {status === "offline" && (
+          <div
+            className="flex items-start gap-3 px-4 py-3.5 rounded-xl border text-sm animate-slide-in"
+            style={{
+              background: "rgba(251,191,36,0.06)",
+              borderColor: "rgba(251,191,36,0.25)",
               color: "#fde68a",
             }}
           >
@@ -288,6 +295,7 @@ function Dashboard() {
             </div>
           </div>
         )}
+
 
         {/* Demo bar */}
         <DemoBar onOverride={handleDemoOverride} />

@@ -26,9 +26,10 @@ async function startBackendProcess() {
   }
 
   console.log('\n[Vite Auto-Start] Backend is offline. Auto-spawning FastAPI uvicorn server...\n');
-  const projectRoot = path.resolve(__dirname, '..');
+  const projectRoot = path.resolve(import.meta.dirname, '..');
   const backendDir = path.join(projectRoot, 'backend');
   const venvPython = path.join(projectRoot, 'venv', 'bin', 'python3');
+
 
   try {
     backendProcess = spawn(
