@@ -20,9 +20,8 @@ class Settings(BaseSettings):
     LATENCY_UNUSABLE_THRESHOLD_MS: float = 800.0
 
     # URL the network monitor pings to check cloud reachability.
-    # Using Anthropic's API base as the health-check target since that's
-    # our Cloud LLM provider — if we can't reach it, cloud routing is moot.
-    CLOUD_HEALTH_URL: str = "https://api.anthropic.com"
+    CLOUD_HEALTH_URL: str = "https://www.google.com"
+
 
     # How often (seconds) the network monitor re-checks connection state.
     NETWORK_CHECK_INTERVAL_SECONDS: float = 2.0
@@ -35,16 +34,11 @@ class Settings(BaseSettings):
     LOW_BATTERY_PCT: int = 20
 
     # -------------------------------------------------------------------
-    # LOCAL (EDGE) LLM — OLLAMA
+    # CLOUD LLM — GOOGLE GEMINI
     # -------------------------------------------------------------------
-    OLLAMA_HOST: str = "http://localhost:11434"
-    OLLAMA_MODEL: str = "llama3.2:3b"
+    GEMINI_API_KEY: str = ""  # loaded from .env — never hardcode a real key here
+    GEMINI_MODEL: str = "gemini-3.1-flash-lite"
 
-    # -------------------------------------------------------------------
-    # CLOUD LLM — ANTHROPIC
-    # -------------------------------------------------------------------
-    CLOUD_MODEL: str = "claude-3-5-sonnet-latest"
-    ANTHROPIC_API_KEY: str = ""  # loaded from .env — never hardcode a real key here
 
     # -------------------------------------------------------------------
     # RETRY / QUEUE

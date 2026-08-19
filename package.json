@@ -1,0 +1,9 @@
+{
+  "name": "sentinel-ai-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "cd frontend && npm run dev",
+    "start": "cd frontend && npm run dev"
+  }
+}

@@ -45,6 +45,7 @@ class TaskQueue:
                 priority TEXT NOT NULL,
                 status TEXT NOT NULL,
                 route TEXT NOT NULL,
+                route_note TEXT,
                 created_at TEXT NOT NULL,
                 completed_at TEXT,
                 result TEXT,
@@ -63,6 +64,8 @@ class TaskQueue:
             cursor.execute("ALTER TABLE tasks ADD COLUMN image_data TEXT")
         if "image_media_type" not in columns:
             cursor.execute("ALTER TABLE tasks ADD COLUMN image_media_type TEXT")
+        if "route_note" not in columns:
+            cursor.execute("ALTER TABLE tasks ADD COLUMN route_note TEXT")
 
         conn.commit()
         conn.close()
@@ -72,9 +75,9 @@ class TaskQueue:
         conn = self._get_connection()
         conn.execute(
             """
-            INSERT INTO tasks (id, prompt, priority, status, route, created_at,
+            INSERT INTO tasks (id, prompt, priority, status, route, route_note, created_at,
                                 completed_at, result, retry_count, error, image_data, image_media_type)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 task.id,
@@ -82,6 +85,7 @@ class TaskQueue:
                 task.priority.value,
                 task.status.value,
                 task.route.value,
+                task.route_note,
                 task.created_at.isoformat(),
                 task.completed_at.isoformat() if task.completed_at else None,
                 task.result,
@@ -130,8 +134,9 @@ class TaskQueue:
         result: Optional[str] = None,
         error: Optional[str] = None,
         route: Optional[RouteTarget] = None,
+        route_note: Optional[str] = None,
     ) -> None:
-        """Updates a task's status (and optionally result/error/route)."""
+        """Updates a task's status (and optionally result/error/route/route_note)."""
         conn = self._get_connection()
         completed_at = (
             datetime.now(timezone.utc).isoformat()
@@ -155,6 +160,9 @@ class TaskQueue:
         if route is not None:
             fields.append("route = ?")
             values.append(route.value)
+        if route_note is not None:
+            fields.append("route_note = ?")
+            values.append(route_note)
         if completed_at is not None:
             fields.append("completed_at = ?")
             values.append(completed_at)
@@ -202,6 +210,17 @@ class TaskQueue:
         conn.close()
         return row["c"]
 
+    def clear_tasks(self) -> int:
+        """Clears all tasks from the SQLite database and returns the count of deleted tasks."""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM tasks")
+        deleted_count = cursor.rowcount
+        conn.commit()
+        conn.close()
+        return deleted_count
+
+
     def _row_to_task(self, row: sqlite3.Row) -> Task:
         """Converts a raw SQLite row back into a Task (Pydantic model)."""
         keys = row.keys()
@@ -211,6 +230,7 @@ class TaskQueue:
             priority=Priority(row["priority"]),
             status=TaskStatus(row["status"]),
             route=RouteTarget(row["route"]),
+            route_note=row["route_note"] if "route_note" in keys else None,
             created_at=row["created_at"],
             completed_at=row["completed_at"],
             result=row["result"],

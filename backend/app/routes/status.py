@@ -23,7 +23,7 @@ async def get_status():
     connection_state, latency_ms = await network_monitor.check_connection()
 
     if connection_state == ConnectionState.OFFLINE:
-        preference = RouteTarget.EDGE
+        preference = RouteTarget.SYSTEM
     else:
         preference = RouteTarget.CLOUD
 

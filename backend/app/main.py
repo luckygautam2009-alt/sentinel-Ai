@@ -2,7 +2,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routes import tasks, status, doc_parser
+from app.routes import tasks, status, doc_parser, voice
 
 # Configure structured logging for Sentinel AI
 logging.basicConfig(
@@ -27,10 +27,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Plug in the routes (tasks, status, doc_parser)
+# Plug in the routes (tasks, status, doc_parser, voice)
 app.include_router(tasks.router)
 app.include_router(status.router)
 app.include_router(doc_parser.router)
+app.include_router(voice.router)
 
 
 @app.get("/health")

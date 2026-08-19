@@ -52,6 +52,11 @@ export function getTask(taskId) {
   return request(`/tasks/${taskId}`);
 }
 
+export function clearLogs() {
+  return request("/tasks/logs", { method: "DELETE" });
+}
+
+
 // ---------------------------------------------------------------------
 // SYNC
 // ---------------------------------------------------------------------
@@ -90,4 +95,37 @@ export function setNetworkOverride(state) {
     method: "POST",
     body: JSON.stringify({ state }),
   });
+}
+
+// ---------------------------------------------------------------------
+// VOICE TRANSCRIPTION (local Whisper STT via backend)
+// ---------------------------------------------------------------------
+
+export async function transcribeVoice(audioBlob, filename = "voice_input.webm") {
+  const formData = new FormData();
+  formData.append("file", audioBlob, filename);
+
+  const response = await fetch(`${API_BASE}/voice/transcribe`, {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || `Voice transcription error ${response.status}`);
+  }
+
+  return response.json();
+}
+
+// ---------------------------------------------------------------------
+// DEV AUTO-START RESTART BACKEND
+// ---------------------------------------------------------------------
+
+export async function restartBackend() {
+  const response = await fetch("/dev-api/restart-backend", { method: "POST" });
+  if (!response.ok) {
+    throw new Error("Failed to restart backend server.");
+  }
+  return response.json();
 }

@@ -29,6 +29,9 @@ class TaskStatus(str, Enum):
 class RouteTarget(str, Enum):
     CLOUD = "cloud"
     EDGE = "edge"
+    # Local system action (Spotify, volume, brightness, screenshot, timer, open-app).
+    # No LLM — cloud or local — is ever called for these tasks.
+    SYSTEM = "system"
     UNRESOLVED = "unresolved"
 
 
@@ -64,6 +67,10 @@ class Task(BaseModel):
     priority: Priority = Priority.NORMAL
     status: TaskStatus = TaskStatus.PENDING
     route: RouteTarget = RouteTarget.UNRESOLVED
+    # route_note captures WHY a route was chosen, e.g. "cloud_fallback" when
+    # the Decision Engine wanted CLOUD but Cloud failed and we fell back to Edge.
+    # This is what drives the UI badge label ("Edge — Cloud Fallback" vs "Edge").
+    route_note: Optional[str] = Field(None, description="e.g. 'cloud_fallback', 'primary_edge', 'force_offline'")
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     completed_at: Optional[datetime] = None
     result: Optional[str] = None
